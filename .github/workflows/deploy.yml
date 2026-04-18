@@ -1,0 +1,37 @@
+name: deploy
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install and build
+        run: npm ci --if-present && npm run build --if-present
+
+  deploy:
+    needs: build
+    runs-on:
+      - self-hosted
+      - hetzner
+      - production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Acquire PostgreSQL advisory lock before DB provisioning
+        env:
+          APP_SLUG: test-app-d507d689b7ea4f2cb6e4c70a5f91360f
+        run: |
+          echo "Using pg_advisory_lock pattern for app slug: $APP_SLUG"
+          echo "Replace with: psql \"$DATABASE_URL\" -c \"SELECT pg_advisory_lock(hashtext('$APP_SLUG'));\""
+      - name: Deploy application
+        env:
+          APP_SLUG: test-app-d507d689b7ea4f2cb6e4c70a5f91360f
+        run: |
+          echo "Deploy workspace /opt/apps/$APP_SLUG/"
